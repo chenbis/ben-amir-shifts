@@ -27,16 +27,30 @@ You need two values from the person who deployed the agent:
 
 1. Open the schedule screenshot in Photos. Crop it to just the table first.
 2. Tap **Share**, then **תורנויות בן אמיר**.
-3. After about a minute, the shifts and a summary event show up in Calendar.
+3. After about a minute, the shifts and a summary event show up in Google Calendar.
    If the agent could not read the table, a "סוכן התורנויות: ..." event for today says why.
 
 The webhook always answers `202` at once. The agent works after the request ends.
 
-## Calendar secrets
+## Connect Google Calendar (once)
+
+The agent writes as a Google service account: a robot user you share one calendar with.
+
+1. Open [console.cloud.google.com](https://console.cloud.google.com) and create a project (any name).
+2. In **APIs & Services → Library**, find **Google Calendar API** and click **Enable**.
+3. In **IAM & Admin → Service Accounts**, click **Create service account**, give it a name, and finish.
+4. Open the new service account → **Keys** → **Add key** → **Create new key** → **JSON**.
+   A `.json` file downloads. Copy its `client_email` value.
+5. In [Google Calendar](https://calendar.google.com) on a computer, open the calendar's
+   **Settings and sharing** → **Share with specific people** → add the `client_email`
+   with **Make changes to events**.
+6. On the same settings page, under **Integrate calendar**, copy the **Calendar ID**
+   (for your main calendar it is your Gmail address).
+
+## Secrets
 
 | Secret | Value |
 | --- | --- |
-| `ICLOUD_APPLE_ID` | The Apple ID email that owns the calendar |
-| `ICLOUD_APP_PASSWORD` | An app-specific password from appleid.apple.com → Sign-In and Security → App-Specific Passwords |
-| `ICLOUD_CALENDAR_NAME` | The calendar's name exactly as shown in the Calendar app |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | The whole content of the downloaded `.json` key file |
+| `GOOGLE_CALENDAR_ID` | The Calendar ID from step 6 |
 | `SHORTCUT_SECRET` | Any long random string; the same value goes in the Shortcut header |
