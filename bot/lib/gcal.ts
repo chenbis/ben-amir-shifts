@@ -7,9 +7,11 @@ export { CalendarConfigError } from "./google-auth.js";
 
 const DEFAULT_API_URL = "https://www.googleapis.com/calendar/v3";
 
+type EventBase = { uid: string; title: string; description?: string; popupAtStart?: boolean };
+
 export type CalendarEvent =
-  | { uid: string; title: string; description?: string; kind: "allDay"; date: string }
-  | { uid: string; title: string; description?: string; kind: "timed"; start: Date; end: Date };
+  | (EventBase & { kind: "allDay"; date: string })
+  | (EventBase & { kind: "timed"; start: Date; end: Date });
 
 /** Google event ids allow only base32hex characters; hex is a subset. */
 function eventId(uid: string): string {
@@ -36,12 +38,17 @@ function toResource(event: CalendarEvent) {
     description: event.description ?? "",
     status: "confirmed",
     ...times,
+    ...(event.popupAtStart
+      ? { reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 0 }] } }
+      : {}),
   };
 }
 
 export type CalendarClient = {
   calendar: { name: string };
   put(event: CalendarEvent): Promise<void>;
+  /** Removes an event the agent itself created (never used for shifts). Missing events are ignored. */
+  remove(uid: string): Promise<void>;
 };
 
 export async function openCalendar(kv: HostKvApi): Promise<CalendarClient> {
@@ -50,11 +57,11 @@ export async function openCalendar(kv: HostKvApi): Promise<CalendarClient> {
   const token = await getAccessToken(kv);
   const eventsUrl = `${apiUrl}/calendars/${encodeURIComponent(calendarId)}/events`;
 
-  const call = async (method: string, url: string, resource: object) => {
+  const call = async (method: string, url: string, resource?: object) => {
     const response = await fetch(url, {
       method,
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify(resource),
+      body: resource ? JSON.stringify(resource) : undefined,
     });
     return { status: response.status, text: await response.text() };
   };
@@ -73,6 +80,13 @@ export async function openCalendar(kv: HostKvApi): Promise<CalendarClient> {
       }
       if (res.status < 200 || res.status >= 300) {
         throw new Error(`Google Calendar write failed: HTTP ${res.status} ${res.text.slice(0, 300)}`);
+      }
+    },
+    async remove(uid) {
+      const res = await call("DELETE", `${eventsUrl}/${eventId(uid)}`);
+      if (res.status === 404 || res.status === 410) return;
+      if (res.status < 200 || res.status >= 300) {
+        throw new Error(`Google Calendar delete failed: HTTP ${res.status} ${res.text.slice(0, 300)}`);
       }
     },
   };

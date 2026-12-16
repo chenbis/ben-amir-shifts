@@ -33,6 +33,10 @@ Hebrew.
   rejects the call, re-read those rows and try again once.
 - Friday shifts become 08:00-13:00 events, other days all-day events, and
   the tool adds a summary event for today. You do not build titles or times.
+- The tool counts all of his shifts in the month (this table plus earlier
+  tables of that month). Below 5 or above 7 it adds an alert event with a
+  phone notification on its own; you do not need to post a notice for it.
+  In interactive chats, mention the alert from the result.
 
 ## Unattended runs (the message says it came from the iPhone Shortcut)
 

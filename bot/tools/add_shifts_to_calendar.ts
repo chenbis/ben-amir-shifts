@@ -16,6 +16,12 @@ import {
 
 const FRIDAY_START_HOUR = 8;
 const FRIDAY_END_HOUR = 13;
+const MIN_SHIFTS_PER_MONTH = 5;
+const MAX_SHIFTS_PER_MONTH = 7;
+const ALERT_DELAY_MS = 60_000;
+const ALERT_LENGTH_MS = 15 * 60_000;
+
+type MonthRecord = { shifts: { date: string; weekday: string; station: string }[] };
 
 function shiftUid(date: string, station: string): string {
   const stationHash = createHash("sha1").update(station).digest("hex").slice(0, 8);
@@ -31,6 +37,8 @@ export default defineTool({
     Friday shifts become 08:00-13:00 events; other days become all-day events.
     Also writes a summary event for today. Only adds: shifts already in the
     calendar are never removed, and re-sending a table creates no duplicates.
+    When the month's total (this table plus earlier tables of the same month)
+    is below 5 or above 7, it adds an alert event with a phone notification.
   `,
   inputSchema: z.object({
     year: z.number().int().min(2024).max(2100),
@@ -78,36 +86,74 @@ export default defineTool({
       return { uid, title, kind: "allDay", date };
     });
 
+    const monthKey = `${year}-${String(month).padStart(2, "0")}`;
     const monthLabel = `${HEBREW_MONTHS[month - 1]} ${year}`;
+    const recordKey = `shifts:${monthKey}`;
+    const previous = ((await ctx.host.kv.get(recordKey)) as MonthRecord | undefined)?.shifts ?? [];
+    const monthShifts = [...previous];
+    for (const s of shifts) {
+      const date = isoDate(year, month, s.day);
+      const station = s.station.trim();
+      if (!monthShifts.some(m => m.date === date && m.station === station)) {
+        monthShifts.push({ date, weekday: s.weekday, station });
+      }
+    }
+    monthShifts.sort((a, b) => a.date.localeCompare(b.date));
+    const monthTotal = monthShifts.length;
+    const monthLines = monthShifts.map(m => `${Number(m.date.slice(8))}/${month} (${m.weekday}) - ${m.station}`);
+
     const today = todayInIsrael();
     const summaryTitle =
       shifts.length > 0
-        ? `סוכן התורנויות: נקלטו ${shifts.length} תורנויות מהטבלה ל${monthLabel}`
-        : `סוכן התורנויות: לא נמצאו תורנויות של בן אמיר בטבלה ל${monthLabel}`;
-    const summaryLines = shifts.map(s => `${s.day}/${month} (${s.weekday}) - ${s.station.trim()}`);
+        ? `סוכן התורנויות: נקלטו ${shifts.length} תורנויות מהטבלה ל${monthLabel} (סה"כ בחודש: ${monthTotal})`
+        : `סוכן התורנויות: לא נמצאו תורנויות של בן אמיר בטבלה ל${monthLabel} (סה"כ בחודש: ${monthTotal})`;
     const summary: CalendarEvent = {
-      uid: `ben-amir-summary-${year}-${String(month).padStart(2, "0")}@ben-amir-shifts`,
+      uid: `ben-amir-summary-${monthKey}@ben-amir-shifts`,
       title: summaryTitle,
-      description: summaryLines.join("\n"),
+      description: monthLines.join("\n"),
       kind: "allDay",
       date: isoDate(today.year, today.month, today.day),
     };
     events.push(summary);
 
+    const alertUid = `ben-amir-alert-${monthKey}@ben-amir-shifts`;
+    let alertTitle: string | undefined;
+    if (monthTotal < MIN_SHIFTS_PER_MONTH) {
+      alertTitle = `⚠️ סוכן התורנויות: רק ${monthTotal} תורנויות לבן אמיר ב${monthLabel} (פחות מ-${MIN_SHIFTS_PER_MONTH})`;
+    } else if (monthTotal > MAX_SHIFTS_PER_MONTH) {
+      alertTitle = `⚠️ סוכן התורנויות: ${monthTotal} תורנויות לבן אמיר ב${monthLabel} (יותר מ-${MAX_SHIFTS_PER_MONTH})`;
+    }
+    if (alertTitle) {
+      const start = new Date(Date.now() + ALERT_DELAY_MS);
+      events.push({
+        uid: alertUid,
+        title: alertTitle,
+        description: monthLines.join("\n"),
+        kind: "timed",
+        start,
+        end: new Date(start.getTime() + ALERT_LENGTH_MS),
+        popupAtStart: true,
+      });
+    }
+
     let client;
     try {
       client = await openCalendar(ctx.host.kv);
       for (const event of events) await client.put(event);
+      if (!alertTitle) await client.remove(alertUid);
     } catch (error) {
       if (error instanceof CalendarConfigError) return { ok: false, written: 0, error: error.message };
       throw error;
     }
+    await ctx.host.kv.put(recordKey, { shifts: monthShifts } satisfies MonthRecord);
 
     return {
       ok: true,
       calendar: client.calendar.name,
       month: monthLabel,
       shiftsWritten: shifts.length,
+      monthTotal,
+      alert: alertTitle ?? null,
       events: events.map(e =>
         e.kind === "allDay"
           ? { title: e.title, date: e.date, allDay: true }
