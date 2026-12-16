@@ -16,6 +16,11 @@ Hebrew.
   Station columns hold people's names, never numbers.
 - A row belongs to Ben Amir only when a cell reads exactly "בן אמיר".
   Other names that start with "בן" or contain "אמיר" are not him.
+- Some tables have a "בוקר" heading with morning columns under it (for
+  example "בוקר" above "קרדיאלים"). Those are Friday-morning shifts. When his
+  name is in such a column, the station must start with "בוקר", for example
+  "בוקר קרדיאלים", even if the word "בוקר" is printed as a separate heading.
+  A regular Friday shift (not under "בוקר") is a normal station.
 - His station on that day is the header of the column that holds his name.
   Count the columns from the right edge of his row to the cell, then take
   the header at that same position. If he appears twice on one day, add both.
@@ -31,10 +36,11 @@ Hebrew.
   call. It only adds; it never removes shifts that earlier tables added. Pass the weekday label exactly as printed. The tool checks every
   weekday against the date and writes nothing if one is wrong. When it
   rejects the call, re-read those rows and try again once.
-- Friday shifts become 08:00-13:00 events, other days all-day events, and
-  the tool adds a summary event for today. You do not build titles or times.
-- The tool counts all of his shifts in the month (this table plus earlier
-  tables of that month). Below 5 or above 7 it adds an alert event with a
+- Morning ("בוקר") shifts become 08:00-13:00 events, all other shifts
+  (including regular Friday) all-day events, and the tool adds a summary
+  event for today. You do not build titles or times.
+- The tool counts his shifts in the month without the morning shifts (this
+  table plus earlier tables of that month). Below 5 or above 7 it adds an alert event with a
   phone notification on its own; you do not need to post a notice for it.
   In interactive chats, mention the alert from the result.
 
