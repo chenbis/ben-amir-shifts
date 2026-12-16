@@ -34,23 +34,27 @@ The webhook always answers `202` at once. The agent works after the request ends
 
 ## Connect Google Calendar (once)
 
-The agent writes as a Google service account: a robot user you share one calendar with.
+The agent writes as your own Google account.
 
 1. Open [console.cloud.google.com](https://console.cloud.google.com) and create a project (any name).
 2. In **APIs & Services → Library**, find **Google Calendar API** and click **Enable**.
-3. In **IAM & Admin → Service Accounts**, click **Create service account**, give it a name, and finish.
-4. Open the new service account → **Keys** → **Add key** → **Create new key** → **JSON**.
-   A `.json` file downloads. Copy its `client_email` value.
-5. In [Google Calendar](https://calendar.google.com) on a computer, open the calendar's
-   **Settings and sharing** → **Share with specific people** → add the `client_email`
-   with **Make changes to events**.
-6. On the same settings page, under **Integrate calendar**, copy the **Calendar ID**
-   (for your main calendar it is your Gmail address).
+3. Open **Google Auth Platform** (APIs & Services → OAuth consent screen) and click **Get started**:
+   app name "ben-amir-shifts", your email as support and contact email, audience **External**.
+4. In **Audience**, click **Publish app** so the status is **In production**.
+   In "Testing", Google ends the sign-in after 7 days.
+5. In **Clients**, click **Create client**, choose application type **Desktop app**, and create it.
+   Copy the **Client ID** and **Client secret**.
+6. Set the secrets below, then open the agent's playground and write "התחבר לגוגל".
+   Open the link, pick your account, click **Advanced → Go to ben-amir-shifts (unsafe)**
+   (the warning is because the app is yours and unverified), then **Continue**.
+   The browser ends on a page that cannot load (`localhost`): copy the whole address
+   from the address bar and paste it into the chat.
 
 ## Secrets
 
 | Secret | Value |
 | --- | --- |
-| `GOOGLE_SERVICE_ACCOUNT_JSON` | The whole content of the downloaded `.json` key file |
-| `GOOGLE_CALENDAR_ID` | The Calendar ID from step 6 |
+| `GOOGLE_OAUTH_CLIENT_ID` | Client ID from step 5 |
+| `GOOGLE_OAUTH_CLIENT_SECRET` | Client secret from step 5 |
+| `GOOGLE_CALENDAR_ID` | Optional. Leave unset for your main calendar, or set another calendar's ID (Calendar settings → Integrate calendar) |
 | `SHORTCUT_SECRET` | Any long random string; the same value goes in the Shortcut header |
