@@ -14,11 +14,11 @@ export default defineTool({
   inputSchema: z.object({ message: z.string().min(1).max(120) }),
   effect: "idempotent",
   dryRunResult: ({ message }) => ({ ok: true, dryRun: true, message }),
-  async execute({ message }) {
+  async execute({ message }, ctx) {
     const today = todayInIsrael();
     const date = isoDate(today.year, today.month, today.day);
     try {
-      const client = await openCalendar();
+      const client = await openCalendar(ctx.host.kv);
       await client.put({
         uid: `ben-amir-notice-${date}@ben-amir-shifts`,
         title: `סוכן התורנויות: ${message}`,

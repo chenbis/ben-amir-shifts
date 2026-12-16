@@ -10,6 +10,6 @@ export default defineAgent({
   },
   hosting: {
     egressDomains: ["oauth2.googleapis.com", "www.googleapis.com"],
-    secretNames: ["GOOGLE_SERVICE_ACCOUNT_JSON", "GOOGLE_CALENDAR_ID", "SHORTCUT_SECRET"],
+    secretNames: ["GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET", "GOOGLE_CALENDAR_ID", "SHORTCUT_SECRET"],
   },
 });

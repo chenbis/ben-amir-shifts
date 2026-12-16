@@ -45,7 +45,7 @@ export default defineTool({
   }),
   effect: "idempotent",
   dryRunResult: ({ year, month, shifts }) => ({ ok: true, dryRun: true, year, month, count: shifts.length }),
-  async execute({ year, month, shifts }) {
+  async execute({ year, month, shifts }, ctx) {
     const problems: string[] = [];
     for (const s of shifts) {
       const weekday = parseWeekday(s.weekday);
@@ -96,7 +96,7 @@ export default defineTool({
 
     let client;
     try {
-      client = await openCalendar();
+      client = await openCalendar(ctx.host.kv);
       for (const event of events) await client.put(event);
     } catch (error) {
       if (error instanceof CalendarConfigError) return { ok: false, written: 0, error: error.message };

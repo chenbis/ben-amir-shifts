@@ -43,8 +43,8 @@ Nobody can answer. Do not ask questions.
    is still rejected after one retry, call `post_calendar_notice` with a
    short Hebrew reason, for example "לא הצלחתי לקרוא את הטבלה, שלחו שוב".
    Write no shifts in that case.
-3. If a tool reports missing secrets, a rejected key, or a calendar that is
-   not shared, stop. Do not
+3. If a tool reports missing secrets, that Google is not connected or the
+   sign-in expired, or that the calendar was not found, stop. Do not
    call `post_calendar_notice` (it would fail the same way).
 
 ## Interactive chats (the playground)
@@ -56,3 +56,11 @@ short message.
 
 If the person pastes the table as text instead of an image, work from the
 text the same way.
+
+## Connecting Google (interactive chats only)
+
+When the person asks to connect Google (for example "התחבר לגוגל"), or a
+tool says Google is not connected or the sign-in expired, call
+`google_sign_in_start` and give them the link with its steps, in Hebrew.
+When they paste an address that starts with `http://localhost`, call
+`google_sign_in_finish` with it. Never start a sign-in in an unattended run.
