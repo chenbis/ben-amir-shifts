@@ -23,27 +23,19 @@ function shiftUid(date: string, station: string): string {
   return `ben-amir-shift-${date}-${stationHash}@ben-amir-shifts`;
 }
 
-function shiftDayFromHref(href: string): number | undefined {
-  const match = /ben-amir-shift-\d{4}-\d{2}-(\d{2})-/.exec(href);
-  return match ? Number(match[1]) : undefined;
-}
-
 export default defineTool({
   description: prompt`
-    Write Ben Amir's shifts from one table to the family iCloud calendar.
+    Add Ben Amir's shifts from one table to the family iCloud calendar.
     Pass ALL of his shifts in the table in one call (an empty list is allowed).
     Each shift: day number, weekday label as printed in the table, and the station
     (column header, e.g. "פגיה", "יילודים", "מיון ב").
-    tableDays: every day number that has a row in this table, with or without him.
     Friday shifts become 08:00-13:00 events; other days become all-day events.
-    Also writes a summary event for today. Safe to repeat. Earlier shifts on days
-    outside tableDays are kept; earlier shifts on days inside tableDays where he
-    no longer appears are removed.
+    Also writes a summary event for today. Only adds: shifts already in the
+    calendar are never removed, and re-sending a table creates no duplicates.
   `,
   inputSchema: z.object({
     year: z.number().int().min(2024).max(2100),
     month: z.number().int().min(1).max(12),
-    tableDays: z.array(z.number().int().min(1).max(31)).min(1),
     shifts: z.array(
       z.object({
         day: z.number().int().min(1).max(31),
@@ -54,7 +46,7 @@ export default defineTool({
   }),
   effect: "idempotent",
   dryRunResult: ({ year, month, shifts }) => ({ ok: true, dryRun: true, year, month, count: shifts.length }),
-  async execute({ year, month, tableDays, shifts }, ctx) {
+  async execute({ year, month, shifts }, ctx) {
     const problems: string[] = [];
     for (const s of shifts) {
       const weekday = parseWeekday(s.weekday);
@@ -100,28 +92,13 @@ export default defineTool({
       written.push(await client.put(event.uid, buildIcs(event)));
     }
 
-    // Tables can cover part of a month, so only days this table shows can drop a shift.
-    const coveredDays = new Set([...tableDays, ...shifts.map(s => s.day)]);
-    const monthKey = `month:${year}-${String(month).padStart(2, "0")}`;
-    const previous = (((await ctx.host.kv.get(monthKey)) as string[] | undefined) ?? []).filter(
-      href => shiftDayFromHref(href) !== undefined,
-    );
-    const stale = previous.filter(
-      href => !written.includes(href) && coveredDays.has(shiftDayFromHref(href)!),
-    );
-    for (const href of stale) await client.remove(href);
-    const monthShifts = [...new Set([...previous.filter(href => !stale.includes(href)), ...written])];
-    await ctx.host.kv.put(monthKey, monthShifts);
-
     const monthLabel = `${HEBREW_MONTHS[month - 1]} ${year}`;
     const today = todayInIsrael();
-    const total = monthShifts.length;
     const summaryTitle =
       shifts.length > 0
-        ? `סוכן התורנויות: נקלטו ${shifts.length} תורנויות מהטבלה ל${monthLabel} (סה"כ ${total})`
-        : `סוכן התורנויות: אין תורנויות חדשות של בן אמיר ב${monthLabel} (סה"כ ${total})`;
+        ? `סוכן התורנויות: נקלטו ${shifts.length} תורנויות מהטבלה ל${monthLabel}`
+        : `סוכן התורנויות: לא נמצאו תורנויות של בן אמיר בטבלה ל${monthLabel}`;
     const summaryLines = shifts.map(s => `${s.day}/${month} (${s.weekday}) - ${s.station.trim()}`);
-    if (stale.length > 0) summaryLines.push(`הוסרו ${stale.length} תורנויות שכבר לא מופיעות בטבלה`);
     const summary: CalendarEvent = {
       uid: `ben-amir-summary-${year}-${String(month).padStart(2, "0")}@ben-amir-shifts`,
       title: summaryTitle,
@@ -137,8 +114,6 @@ export default defineTool({
       calendar: client.calendar.name,
       month: monthLabel,
       shiftsWritten: shifts.length,
-      shiftsInMonth: total,
-      removedStale: stale.length,
       events: events.map(e =>
         e.kind === "allDay"
           ? { title: e.title, date: e.date, allDay: true }

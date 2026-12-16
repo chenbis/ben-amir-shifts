@@ -141,7 +141,6 @@ async function discoverCalendar(creds: Credentials): Promise<Calendar> {
 export type CalendarClient = {
   calendar: Calendar;
   put(uid: string, ics: string): Promise<string>;
-  remove(href: string): Promise<void>;
 };
 
 export async function openCalendar(kv: HostKvApi): Promise<CalendarClient> {
@@ -172,12 +171,6 @@ export async function openCalendar(kv: HostKvApi): Promise<CalendarClient> {
         throw new Error(`CalDAV PUT ${uid} failed: HTTP ${res.status} ${res.text.slice(0, 300)}`);
       }
       return href;
-    },
-    async remove(href) {
-      const res = await dav(creds, "DELETE", href);
-      if (res.status !== 404 && (res.status < 200 || res.status >= 300)) {
-        throw new Error(`CalDAV DELETE failed: HTTP ${res.status}`);
-      }
     },
   };
 }
