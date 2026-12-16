@@ -2,7 +2,7 @@
 
 You need two values from the person who deployed the agent:
 
-- **Webhook URL**: `<alias URL>/v1/channels/shortcut/schedule`
+- **Webhook URL**: `https://api.cursor.com/v1/agent-sdk/5f362a14-c2b9-4012-b635-ce32ef138e80/channels/shortcut/schedule`
 - **Secret**: the value stored as the `SHORTCUT_SECRET` deployment secret
 
 ## Build the Shortcut
