@@ -9,7 +9,7 @@ export default defineAgent({
     ],
   },
   hosting: {
-    egressDomains: ["caldav.icloud.com", "*.icloud.com"],
-    secretNames: ["ICLOUD_APPLE_ID", "ICLOUD_APP_PASSWORD", "ICLOUD_CALENDAR_NAME", "SHORTCUT_SECRET"],
+    egressDomains: ["oauth2.googleapis.com", "www.googleapis.com"],
+    secretNames: ["GOOGLE_SERVICE_ACCOUNT_JSON", "GOOGLE_CALENDAR_ID", "SHORTCUT_SECRET"],
   },
 });

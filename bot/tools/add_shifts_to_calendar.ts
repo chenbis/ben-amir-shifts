@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { prompt } from "@grok/agent-sdk";
 import { defineTool } from "@grok/agent-sdk/tools";
 import * as z from "zod/v4";
-import { CalendarConfigError, openCalendar } from "../lib/caldav.js";
+import { CalendarConfigError, openCalendar, type CalendarEvent } from "../lib/gcal.js";
 import {
   FRIDAY,
   HEBREW_MONTHS,
@@ -13,7 +13,6 @@ import {
   todayInIsrael,
   weekdayOf,
 } from "../lib/dates.js";
-import { buildIcs, type CalendarEvent } from "../lib/ics.js";
 
 const FRIDAY_START_HOUR = 8;
 const FRIDAY_END_HOUR = 13;
@@ -25,7 +24,7 @@ function shiftUid(date: string, station: string): string {
 
 export default defineTool({
   description: prompt`
-    Add Ben Amir's shifts from one table to the family iCloud calendar.
+    Add Ben Amir's shifts from one table to the family Google Calendar.
     Pass ALL of his shifts in the table in one call (an empty list is allowed).
     Each shift: day number, weekday label as printed in the table, and the station
     (column header, e.g. "פגיה", "יילודים", "מיון ב").
@@ -46,7 +45,7 @@ export default defineTool({
   }),
   effect: "idempotent",
   dryRunResult: ({ year, month, shifts }) => ({ ok: true, dryRun: true, year, month, count: shifts.length }),
-  async execute({ year, month, shifts }, ctx) {
+  async execute({ year, month, shifts }) {
     const problems: string[] = [];
     for (const s of shifts) {
       const weekday = parseWeekday(s.weekday);
@@ -79,19 +78,6 @@ export default defineTool({
       return { uid, title, kind: "allDay", date };
     });
 
-    let client;
-    try {
-      client = await openCalendar(ctx.host.kv);
-    } catch (error) {
-      if (error instanceof CalendarConfigError) return { ok: false, written: 0, error: error.message };
-      throw error;
-    }
-
-    const written: string[] = [];
-    for (const event of events) {
-      written.push(await client.put(event.uid, buildIcs(event)));
-    }
-
     const monthLabel = `${HEBREW_MONTHS[month - 1]} ${year}`;
     const today = todayInIsrael();
     const summaryTitle =
@@ -106,8 +92,16 @@ export default defineTool({
       kind: "allDay",
       date: isoDate(today.year, today.month, today.day),
     };
-    await client.put(summary.uid, buildIcs(summary));
     events.push(summary);
+
+    let client;
+    try {
+      client = await openCalendar();
+      for (const event of events) await client.put(event);
+    } catch (error) {
+      if (error instanceof CalendarConfigError) return { ok: false, written: 0, error: error.message };
+      throw error;
+    }
 
     return {
       ok: true,
