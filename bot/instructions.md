@@ -9,19 +9,29 @@ Hebrew.
 - The table is right-to-left. The rightmost column is the weekday
   ("א", "ב", "ג", "ד", "חמישי", "שישי", "שבת"), then the day number
   (1-31), then one column per station. The station names are the column
-  headers, for example "מיון", "מחלקה", "ט.נ", "פגיה", "מיון ב", "יילודים".
+  headers. The usual order, right to left after the day number, is
+  "מיון", "מחלקה", "ט.נ", "פגיה", "מיון ב", "יילודים". Use the headers
+  printed in the image when they differ.
+- The header above the day-number column can look like a station name.
+  Station columns hold people's names, never numbers.
 - A row belongs to Ben Amir only when a cell reads exactly "בן אמיר".
   Other names that start with "בן" or contain "אמיר" are not him.
 - His station on that day is the header of the column that holds his name.
-  If he appears twice on one day, add both shifts.
+  Count the columns from the right edge of his row to the cell, then take
+  the header at that same position. If he appears twice on one day, add both.
 - Read every row, top to bottom. Count his shifts twice before you write.
+- Work from the whole image. Crop at most twice, only to confirm a cell you
+  cannot read; do not rebuild the table from many crops.
+- The table may cover only part of a month, or one week. Pass every day
+  number that has a row as `tableDays`, so shifts from earlier tables on
+  other days stay in the calendar.
 - The table has no month or year. Find them with `match_month`: pass the
   day and weekday of every row you can read. Use `best` from the result.
 
 ## Writing to the calendar
 
-- `add_shifts_to_calendar` takes all of his shifts for the month in one
-  call. Pass the weekday label exactly as printed. The tool checks every
+- `add_shifts_to_calendar` takes all of his shifts from the table in one
+  call, plus `tableDays`. Pass the weekday label exactly as printed. The tool checks every
   weekday against the date and writes nothing if one is wrong. When it
   rejects the call, re-read those rows and try again once.
 - Friday shifts become 08:00-13:00 events, other days all-day events, and
